@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1×1 Flammen-Duell</title>
+    <!-- Tailwind CSS für modernes, responsives Design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Kinderfreundliche, runde Schriftart -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --flame-scale: 0.42;
+            --flame-glow: 14px;
+        }
+
+        body {
+            font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(circle at 20% 15%, rgba(251, 146, 60, 0.22), transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.24), transparent 45%),
+                linear-gradient(155deg, #171332 0%, #241b4b 48%, #341d46 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #f8fafc;
+        }
+
+        /* Sanft funkelnde Sterne im Hintergrund */
+        .stars-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                radial-gradient(2px 2px at 12% 18%, rgba(255,255,255,0.65), transparent),
+                radial-gradient(2px 2px at 28% 72%, rgba(253,224,71,0.55), transparent),
+                radial-gradient(1.5px 1.5px at 45% 12%, rgba(255,255,255,0.6), transparent),
+                radial-gradient(2px 2px at 67% 28%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1.5px 1.5px at 84% 16%, rgba(254,240,138,0.65), transparent),
+                radial-gradient(2px 2px at 90% 62%, rgba(255,255,255,0.45), transparent),
+                radial-gradient(1.5px 1.5px at 18% 88%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(2px 2px at 56% 84%, rgba(253,186,116,0.4), transparent);
+        }
+
+        /* Glas-Optik Karten */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.09);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 20px 50px rgba(7, 4, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+
+        /* Checkbox-Karten für die Reihen-Auswahl */
+        .row-card-input:checked + .row-card-label {
+            background: linear-gradient(135deg, rgba(251, 146, 60, 0.35), rgba(245, 158, 11, 0.25));
+            border-color: rgba(253, 224, 71, 0.9);
+            color: #fef08a;
+            box-shadow: 0 0 18px rgba(251, 146, 60, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+        }
+        .row-card-input:checked + .row-card-label .row-check-icon {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .row-card-label {
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid rgba(255, 255, 255, 0.16);
+            color: #e2e8f0;
+            transition: all 0.2s ease;
+        }
+        .row-card-label:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        .row-check-icon {
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Aktive Spieler-Karte mit warmem Leuchtrahmen */
+        .player-card-active-p1 {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: rgba(125, 211, 252, 0.9);
+            box-shadow: 0 0 26px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .player-card-active-p2 {
+            background: rgba(244, 114, 182, 0.18);
+            border-color: rgba(249, 168, 212, 0.9);
+            box-shadow: 0 0 26px rgba(244, 114, 182, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .player-card-inactive {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .player-card-inactive:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        /* Animierte SVG-Flamme */
+        .flame-stage {
+            position: relative;
+            width: 100%;
+            height: 230px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: visible;
+        }
+
+        .flame-aura {
+            position: absolute;
+            bottom: 18px;
+            width: 190px;
+            height: 190px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(251, 146, 60, 0.55) 0%, rgba(239, 68, 68, 0.22) 45%, transparent 72%);
+            transform: scale(var(--flame-scale));
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+            pointer-events: none;
+            animation: auraPulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes auraPulse {
+            0%, 100% { opacity: 0.72; }
+            50% { opacity: 1; }
+        }
+
+        .flame-wrapper {
+            position: relative;
+            z-index: 2;
+            width: 170px;
+            height: 210px;
+            transform-origin: center bottom;
+            transform: scale(var(--flame-scale));
+            transition: transform 0.52s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.35s ease;
+            filter: drop-shadow(0 0 var(--flame-glow) rgba(251, 146, 60, 0.85));
+        }
+
+        /* Einzelne Flammenzungen mit versetzten Animationen */
+        .flame-outer {
+            transform-origin: 50% 92%;
+            animation: swayOuter 1.35s ease-in-out infinite;
+        }
+
+        .flame-mid {
+            transform-origin: 50% 92%;
+            animation: swayMid 1.05s ease-in-out infinite;
+        }
+
+        .flame-inner {
+            transform-origin: 50% 94%;
+            animation: swayInner 0.82s ease-in-out infinite;
+        }
+
+        @keyframes swayOuter {
+            0%, 100% { transform: scaleY(1) scaleX(1) skewX(-1.5deg); }
+            30% { transform: scaleY(1.07) scaleX(0.96) skewX(2.5deg); }
+            65% { transform: scaleY(0.95) scaleX(1.03) skewX(-2deg); }
+        }
+
+        @keyframes swayMid {
+            0%, 100% { transform: scaleY(1) skewX(2deg); }
+            35% { transform: scaleY(1.1) skewX(-2.8deg); }
+            70% { transform: scaleY(0.94) skewX(1.5deg); }
+        }
+
+        @keyframes swayInner {
+            0%, 100% { transform: scale(1) translateY(0px); }
+            50% { transform: scale(1.08, 1.12) translateY(-3px); }
+        }
+
+        /* Kurzer Wachstums-Bounce + Glow bei richtiger Antwort */
+        @keyframes flameGrowBoost {
+            0% { filter: drop-shadow(0 0 var(--flame-glow) rgba(251, 146, 60, 0.85)); }
+            40% { filter: drop-shadow(0 0 calc(var(--flame-glow) + 28px) rgba(254, 240, 138, 1)); }
+            100% { filter: drop-shadow(0 0 var(--flame-glow) rgba(251, 146, 60, 0.85)); }
+        }
+        .flame-grow-flash {
+            animation: flameGrowBoost 0.65s ease-out;
+        }
+
+        /* Kurzer Dämpf-/Wackeleffekt bei falscher Antwort */
+        @keyframes flameShrinkWobble {
+            0% { transform: scale(var(--flame-scale)) rotate(0deg); opacity: 1; }
+            25% { transform: scale(calc(var(--flame-scale) * 0.88)) rotate(-6deg); opacity: 0.72; }
+            50% { transform: scale(calc(var(--flame-scale) * 0.94)) rotate(5deg); opacity: 0.8; }
+            75% { transform: scale(calc(var(--flame-scale) * 0.9)) rotate(-3deg); opacity: 0.86; }
+            100% { transform: scale(var(--flame-scale)) rotate(0deg); opacity: 1; }
+        }
+        .flame-shrink-wobble {
+            animation: flameShrinkWobble 0.55s ease-in-out;
+        }
+
+        /* Aufsteigende Funken / Glühpartikel */
+        .sparks-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 3;
+            overflow: visible;
+        }
+
+        .spark {
+            position: absolute;
+            bottom: 32px;
+            left: 50%;
+            border-radius: 9999px;
+            pointer-events: none;
+            animation: riseSpark linear forwards;
+        }
+
+        @keyframes riseSpark {
+            0% {
+                transform: translate(0, 0) scale(1);
+                opacity: 0.95;
+            }
+            60% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate(var(--drift-x), var(--rise-y)) scale(0.15);
+                opacity: 0;
+            }
+        }
+
+        /* Pulsieren des Timers in den letzten 3 Sekunden */
+        @keyframes timerPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+        .timer-urgent {
+            animation: timerPulse 0.6s ease-in-out infinite;
+        }
+
+        /* Schüttel-Animation für falsche Eingabe */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .shake {
+            animation: shake 0.38s ease-in-out;
+        }
+
+        /* Feuerwerk Canvas */
+        #fireworks-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Zahlenpfeile im Input ausblenden */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-400/40 selection:text-white">
+
+    <!-- Sternenhimmel-Hintergrund -->
+    <div class="stars-bg"></div>
+
+    <!-- Feuerwerk-Canvas -->
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- Hauptcontainer -->
+    <div class="relative z-10 max-w-5xl mx-auto px-4 py-6 sm:py-8 min-h-screen flex flex-col justify-center">
+
+        <!-- STARTBILDSCHIRM -->
+        <section id="start-screen" class="glass-card rounded-3xl p-6 sm:p-9 text-center max-w-3xl mx-auto w-full">
+            <div class="mb-2 text-5xl sm:text-6xl drop-shadow-md">
+                🦝 🔥 🐱
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-bold text-white mb-2 tracking-tight">
+                1×1 Flammen-Duell
+            </h1>
+            <p class="text-base sm:text-lg text-indigo-100/90 max-w-xl mx-auto mb-6 leading-relaxed">
+                Wählt eure Reihen (Faktoren 2 bis 9), lasst eure Flamme wachsen und erreicht
+                <span class="font-bold text-emerald-300">25 von 30</span> richtigen Antworten für das große Feuerwerk!
+            </p>
+
+            <!-- Spieler-Namen eingeben -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto mb-6">
+                <!-- Spieler 1: Waschbär -->
+                <div class="rounded-2xl p-4 sm:p-5 bg-sky-500/15 border-2 border-sky-300/40 flex flex-col items-center">
+                    <div class="text-5xl mb-1.5 drop-shadow-md">🦝</div>
+                    <label for="input-p1" class="text-xs sm:text-sm font-bold text-sky-200 uppercase tracking-wider mb-2">
+                        Spieler 1 (Waschbär)
+                    </label>
+                    <input
+                        id="input-p1"
+                        type="text"
+                        value="Spieler 1"
+                        maxlength="18"
+                        placeholder="Name eingeben"
+                        class="w-full text-center text-xl font-bold text-white bg-slate-900/50 border-2 border-sky-300/50 rounded-xl px-4 py-2.5 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-sky-400/35 focus:border-sky-300 transition"
+                    />
+                </div>
+
+                <!-- Spieler 2: Katze -->
+                <div class="rounded-2xl p-4 sm:p-5 bg-pink-500/15 border-2 border-pink-300/40 flex flex-col items-center">
+                    <div class="text-5xl mb-1.5 drop-shadow-md">🐱</div>
+                    <label for="input-p2" class="text-xs sm:text-sm font-bold text-pink-200 uppercase tracking-wider mb-2">
+                        Spieler 2 (Katze)
+                    </label>
+                    <input
+                        id="input-p2"
+                        type="text"
+                        value="Spieler 2"
+                        maxlength="18"
+                        placeholder="Name eingeben"
+                        class="w-full text-center text-xl font-bold text-white bg-slate-900/50 border-2 border-pink-300/50 rounded-xl px-4 py-2.5 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-pink-400/35 focus:border-pink-300 transition"
+                    />
+                </div>
+            </div>
+
+            <!-- Auswahl der 1x1-Reihen (2 bis 9) -->
+            <div class="max-w-2xl mx-auto mb-6 p-4 sm:p-5 rounded-2xl bg-slate-900/35 border border-white/15 text-left">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-base sm:text-lg font-bold text-amber-200 flex items-center gap-2">
+                        <span>🎯</span> Welche Reihen wollt ihr üben?
+                    </h2>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="btn-rows-all" class="px-3 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer">
+                            Alle
+                        </button>
+                        <button type="button" id="btn-rows-default" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-300/30 transition cursor-pointer">
+                            6, 7 &amp; 8
+                        </button>
+                        <button type="button" id="btn-rows-none" class="px-3 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-rose-500/30 text-slate-200 border border-white/15 transition cursor-pointer">
+                            Keine
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Klickbare Checkbox-Karten 2 bis 9 -->
+                <div id="rows-grid" class="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+                    <!-- Per JS befüllt (2er bis 9er Reihe) -->
+                </div>
+
+                <!-- Freundlicher Validierungshinweis -->
+                <p id="rows-error" class="hidden mt-3 text-sm font-bold text-rose-200 bg-rose-500/20 border border-rose-400/40 rounded-xl px-3.5 py-2 text-center">
+                    Bitte wählt mindestens eine Reihe aus, bevor ihr startet!
+                </p>
+            </div>
+
+            <!-- Kurze Regel-Badges -->
+            <div class="flex flex-wrap justify-center gap-2 text-xs sm:text-sm font-semibold mb-7">
+                <span class="bg-amber-400/20 text-amber-200 border border-amber-300/30 px-3 py-1 rounded-full">⏱️ 8 Sek. pro Frage</span>
+                <span class="bg-orange-400/20 text-orange-200 border border-orange-300/30 px-3 py-1 rounded-full">🔥 Wächst &amp; schrumpft</span>
+                <span class="bg-indigo-400/20 text-indigo-100 border border-indigo-300/30 px-3 py-1 rounded-full">🎯 Ziel: 25 / 30</span>
+                <span class="bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 px-3 py-1 rounded-full">🎆 Feuerwerk bei 25</span>
+            </div>
+
+            <button
+                id="btn-start"
+                class="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 active:scale-95 text-white text-2xl font-bold rounded-2xl shadow-xl shadow-orange-500/30 transition cursor-pointer"
+            >
+                Spiel starten 🚀
+            </button>
+        </section>
+
+        <!-- SPIELBILDSCHIRM -->
+        <section id="game-screen" class="hidden flex-col gap-5 w-full">
+
+            <!-- Obere Leiste: Spieler-Karten + manueller Wechsel-Button -->
+            <div class="glass-card rounded-3xl p-3.5 sm:p-4">
+                <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    <!-- Spieler 1 Karte -->
+                    <button
+                        id="tab-p1"
+                        class="flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left"
+                    >
+                        <div class="flex items-center justify-between w-full">
+                            <div class="flex items-center gap-3">
+                                <span class="text-4xl">🦝</span>
+                                <div>
+                                    <div id="tab-p1-name" class="font-bold text-lg leading-tight text-white">Spieler 1</div>
+                                    <div id="tab-p1-stats" class="text-xs font-semibold text-indigo-100/80">0 / 30 Fragen • 0 richtig</div>
+                                </div>
+                            </div>
+                            <span id="tab-p1-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-400 text-slate-900 shadow">🎆 Ziel!</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900/50 rounded-full overflow-hidden">
+                            <div id="tab-p1-bar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-300" style="width: 0%;"></div>
+                        </div>
+                    </button>
+
+                    <!-- Deutlicher Wechsel-Button -->
+                    <button
+                        id="btn-switch-player"
+                        class="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 active:scale-95 text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-900/40 border border-white/20 transition cursor-pointer flex items-center justify-center gap-2 shrink-0"
+                    >
+                        <span class="text-lg">⇄</span>
+                        <span id="btn-switch-label">Spieler wechseln</span>
+                    </button>
+
+                    <!-- Spieler 2 Karte -->
+                    <button
+                        id="tab-p2"
+                        class="flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left"
+                    >
+                        <div class="flex items-center justify-between w-full">
+                            <div class="flex items-center gap-3">
+                                <span class="text-4xl">🐱</span>
+                                <div>
+                                    <div id="tab-p2-name" class="font-bold text-lg leading-tight text-white">Spieler 2</div>
+                                    <div id="tab-p2-stats" class="text-xs font-semibold text-indigo-100/80">0 / 30 Fragen • 0 richtig</div>
+                                </div>
+                            </div>
+                            <span id="tab-p2-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-400 text-slate-900 shadow">🎆 Ziel!</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900/50 rounded-full overflow-hidden">
+                            <div id="tab-p2-bar" class="h-full bg-gradient-to-r from-pink-400 to-rose-300 transition-all duration-300" style="width: 0%;"></div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Aktive Reihen Anzeige -->
+            <div class="text-center text-xs sm:text-sm text-indigo-100/80 font-semibold -my-2">
+                Aktive Reihen: <span id="active-rows-label" class="text-amber-300">6, 7, 8</span>
+            </div>
+
+            <!-- Gratulations-Banner bei 25 richtigen Antworten -->
+            <div id="congrats-banner" class="hidden bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white rounded-2xl p-3.5 shadow-lg text-center font-bold text-base sm:text-xl border border-white/25">
+                🎆 Hurra! <span id="congrats-name"></span> hat 25 richtige Antworten geschafft! 🎆
+            </div>
+
+            <!-- Hauptbereich: Links Lagerfeuer/Flamme, Rechts Frage & Ziffernblock -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+                <!-- Flammen-Bereich -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-6 flex flex-col items-center justify-between text-center">
+                    <div class="w-full">
+                        <div class="flex items-center justify-center gap-2 mb-1">
+                            <span id="active-avatar" class="text-4xl">🦝</span>
+                            <h2 id="active-name" class="text-2xl font-bold text-white">Spieler 1</h2>
+                        </div>
+                        <p class="text-sm font-semibold text-indigo-100/85">
+                            Richtige Antworten:
+                            <span id="active-correct" class="text-amber-300 font-bold text-lg">0</span> / 30
+                            <span class="block text-xs text-emerald-300 mt-0.5">Ziel: mindestens 25 für Feuerwerk</span>
+                        </p>
+                    </div>
+
+                    <!-- Animierte SVG-Flamme + Funken + Holzscheite -->
+                    <div class="flame-stage my-2">
+                        <div id="flame-aura" class="flame-aura"></div>
+                        <div id="sparks-layer" class="sparks-layer"></div>
+
+                        <div id="flame-wrapper" class="flame-wrapper">
+                            <svg viewBox="0 0 180 220" class="w-full h-full overflow-visible" aria-label="Animierte Flamme">
+                                <defs>
+                                    <linearGradient id="gradOuter" x1="0%" y1="100%" x2="0%" y2="0%">
+                                        <stop offset="0%" stop-color="#dc2626"/>
+                                        <stop offset="55%" stop-color="#f97316"/>
+                                        <stop offset="100%" stop-color="#fb923c"/>
+                                    </linearGradient>
+                                    <linearGradient id="gradMid" x1="0%" y1="100%" x2="0%" y2="0%">
+                                        <stop offset="0%" stop-color="#ea580c"/>
+                                        <stop offset="60%" stop-color="#f59e0b"/>
+                                        <stop offset="100%" stop-color="#fde047"/>
+                                    </linearGradient>
+                                    <linearGradient id="gradInner" x1="0%" y1="100%" x2="0%" y2="0%">
+                                        <stop offset="0%" stop-color="#fef08a"/>
+                                        <stop offset="100%" stop-color="#ffffff"/>
+                                    </linearGradient>
+                                </defs>
+
+                                <!-- Äußere rot-orange Flammenzunge -->
+                                <path class="flame-outer" fill="url(#gradOuter)"
+                                    d="M90 12 C90 12 142 62 146 118 C150 162 126 198 90 198 C54 198 30 162 34 118 C38 62 90 12 90 12 Z"/>
+
+                                <!-- Mittlere gold-orange Flammenzunge -->
+                                <path class="flame-mid" fill="url(#gradMid)"
+                                    d="M90 52 C90 52 126 92 128 134 C130 166 114 192 90 192 C66 192 50 166 52 134 C54 92 90 52 90 52 Z"/>
+
+                                <!-- Innerer hellgelber Kern -->
+                                <path class="flame-inner" fill="url(#gradInner)"
+                                    d="M90 104 C90 104 110 132 110 158 C110 176 101 188 90 188 C79 188 70 176 70 158 C70 132 90 104 90 104 Z"/>
+                            </svg>
+                        </div>
+
+                        <!-- Kleine gekreuzte Lagerfeuer-Holzscheite -->
+                        <svg viewBox="0 0 180 42" class="absolute bottom-0 w-44 h-10 z-10 drop-shadow-md">
+                            <rect x="26" y="18" width="128" height="14" rx="7" fill="#5b3419" transform="rotate(-7 90 25)"/>
+                            <rect x="26" y="18" width="128" height="14" rx="7" fill="#7c4722" transform="rotate(7 90 25)"/>
+                        </svg>
+                    </div>
+
+                    <!-- Flammenstärke-Anzeige + Zielbalken -->
+                    <div class="w-full">
+                        <div class="flex justify-between text-xs font-bold text-indigo-100/80 mb-1.5">
+                            <span>Flamme: <span id="flame-level-label" class="text-amber-300">Startfunke</span></span>
+                            <span class="text-emerald-300">Ziel: 25 🎆</span>
+                        </div>
+                        <div class="relative w-full h-3.5 bg-slate-900/55 rounded-full overflow-hidden border border-white/10">
+                            <div id="correct-progress-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 transition-all duration-300" style="width: 0%;"></div>
+                            <div class="absolute top-0 bottom-0 w-1 bg-emerald-300" style="left: 83.33%;" title="Ziel: 25 Richtige"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fragen- & Eingabe-Bereich -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-7 flex flex-col justify-between">
+
+                    <!-- Aktive Frage -->
+                    <div id="question-panel" class="flex flex-col h-full justify-between">
+                        <div>
+                            <!-- Kopfzeile: Frage X / 30 + Countdown -->
+                            <div class="flex items-center justify-between mb-3 gap-2">
+                                <span id="question-counter" class="bg-white/15 border border-white/20 text-white font-bold px-3.5 py-1.5 rounded-full text-sm sm:text-base">
+                                    Frage 1 / 30
+                                </span>
+                                <span id="timer-text" class="font-bold text-lg sm:text-xl text-emerald-300 tabular-nums px-3 py-1 rounded-full bg-slate-900/40">
+                                    ⏱️ 8.0 s
+                                </span>
+                            </div>
+
+                            <!-- Countdown-Balken -->
+                            <div class="w-full h-4 bg-slate-900/55 rounded-full overflow-hidden mb-5 border border-white/10">
+                                <div id="timer-bar" class="h-full bg-emerald-400 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+                            </div>
+
+                            <!-- Rechenaufgabe -->
+                            <div class="text-center my-3 sm:my-4">
+                                <div id="question-text" class="text-5xl sm:text-7xl font-bold text-white tracking-wide drop-shadow-lg select-none">
+                                    6 × 7 = ?
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Eingabeformular + Ziffernblock für Tablet/Touch -->
+                        <div class="mt-2">
+                            <form id="answer-form" class="flex gap-3 items-stretch mb-3">
+                                <input
+                                    id="answer-input"
+                                    type="number"
+                                    inputmode="numeric"
+                                    autocomplete="off"
+                                    placeholder="?"
+                                    class="flex-1 text-center text-3xl sm:text-4xl font-bold text-white bg-slate-900/55 border-2 border-white/25 rounded-2xl px-4 py-3 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-amber-400/40 focus:border-amber-300 transition"
+                                />
+                                <button
+                                    id="btn-submit"
+                                    type="submit"
+                                    class="px-6 sm:px-8 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-white text-lg sm:text-xl font-bold rounded-2xl shadow-lg shadow-emerald-900/40 transition cursor-pointer shrink-0"
+                                >
+                                    OK
+                                </button>
+                            </form>
+
+                            <!-- Kompakter Touch-Ziffernblock -->
+                            <div id="keypad" class="grid grid-cols-6 gap-2 mb-3">
+                                <button type="button" data-key="1" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">1</button>
+                                <button type="button" data-key="2" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">2</button>
+                                <button type="button" data-key="3" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">3</button>
+                                <button type="button" data-key="4" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">4</button>
+                                <button type="button" data-key="5" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">5</button>
+                                <button type="button" data-key="backspace" class="key-btn py-2.5 bg-rose-500/25 hover:bg-rose-500/40 active:scale-95 rounded-xl font-bold text-lg text-rose-200 border border-rose-300/25 transition cursor-pointer">⌫</button>
+                                <button type="button" data-key="6" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">6</button>
+                                <button type="button" data-key="7" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">7</button>
+                                <button type="button" data-key="8" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">8</button>
+                                <button type="button" data-key="9" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">9</button>
+                                <button type="button" data-key="0" class="key-btn py-2.5 bg-white/12 hover:bg-white/22 active:scale-95 rounded-xl font-bold text-lg text-white border border-white/15 transition cursor-pointer">0</button>
+                                <button type="button" data-key="clear" class="key-btn py-2.5 bg-amber-500/25 hover:bg-amber-500/40 active:scale-95 rounded-xl font-bold text-sm text-amber-200 border border-amber-300/25 transition cursor-pointer">C</button>
+                            </div>
+
+                            <!-- Rückmeldung -->
+                            <div id="feedback-box" class="h-12 flex items-center justify-center rounded-xl font-bold text-base sm:text-lg transition-all opacity-0 border border-transparent">
+                                Feedback
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ergebnis-Ansicht (einzelner Spieler) -->
+                    <div id="result-panel" class="hidden flex-col items-center justify-center text-center h-full py-6">
+                        <div id="result-emoji" class="text-7xl mb-4">🏆</div>
+                        <h3 id="result-title" class="text-3xl font-bold text-white mb-2">Runde beendet!</h3>
+                        <p id="result-summary" class="text-lg text-indigo-100/90 mb-6 max-w-md"></p>
+
+                        <div class="flex flex-wrap justify-center gap-3">
+                            <button
+                                id="btn-restart-player"
+                                class="px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 active:scale-95 text-white font-bold rounded-2xl shadow-lg transition cursor-pointer"
+                            >
+                                Neu starten
+                            </button>
+                            <button
+                                id="btn-result-switch"
+                                class="px-6 py-3 bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-bold rounded-2xl shadow-lg transition cursor-pointer"
+                            >
+                                Anderer Spieler
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Fußzeile mit Spiel-Aktionen -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button
+                    id="btn-pause"
+                    class="px-5 py-2.5 glass-card hover:bg-white/15 text-white font-bold rounded-xl transition cursor-pointer"
+                >
+                    ⏸️ Pause
+                </button>
+                <button
+                    id="btn-restart-all"
+                    class="px-5 py-2.5 glass-card hover:bg-white/15 text-white font-bold rounded-xl transition cursor-pointer"
+                >
+                    🔄 Beide neu starten
+                </button>
+                <button
+                    id="btn-back-start"
+                    class="px-5 py-2.5 glass-card hover:bg-white/15 text-white font-bold rounded-xl transition cursor-pointer"
+                >
+                    ⚙️ Reihen &amp; Namen ändern
+                </button>
+            </div>
+
+        </section>
+
+        <!-- ENDBILDSCHIRM (wenn beide Spieler alle 30 Fragen beendet haben) -->
+        <section id="final-screen" class="hidden glass-card rounded-3xl p-6 sm:p-10 text-center max-w-3xl mx-auto w-full">
+            <div class="text-6xl mb-3">🎆 🏆 🎆</div>
+            <h2 class="text-3xl sm:text-5xl font-bold text-white mb-2">Großes Finale!</h2>
+            <p class="text-indigo-100/90 text-base sm:text-lg mb-8">
+                Beide Spieler haben alle 30 Fragen geschafft. Hier sind eure Ergebnisse:
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">
+                <div class="rounded-2xl p-6 bg-sky-500/15 border-2 border-sky-300/40 flex flex-col items-center">
+                    <div class="text-6xl mb-2">🦝</div>
+                    <div id="final-p1-name" class="text-2xl font-bold text-white mb-1">Spieler 1</div>
+                    <div id="final-p1-score" class="text-3xl font-bold text-amber-300 mb-2">0 / 30</div>
+                    <div id="final-p1-status" class="text-sm font-bold px-3 py-1 rounded-full bg-white/10 text-indigo-100">Super geübt!</div>
+                </div>
+
+                <div class="rounded-2xl p-6 bg-pink-500/15 border-2 border-pink-300/40 flex flex-col items-center">
+                    <div class="text-6xl mb-2">🐱</div>
+                    <div id="final-p2-name" class="text-2xl font-bold text-white mb-1">Spieler 2</div>
+                    <div id="final-p2-score" class="text-3xl font-bold text-amber-300 mb-2">0 / 30</div>
+                    <div id="final-p2-status" class="text-sm font-bold px-3 py-1 rounded-full bg-white/10 text-indigo-100">Super geübt!</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+                <button
+                    id="btn-final-new-round"
+                    class="px-8 py-4 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 active:scale-95 text-white text-xl font-bold rounded-2xl shadow-xl shadow-orange-500/30 transition cursor-pointer"
+                >
+                    Neue Runde 🔥
+                </button>
+                <button
+                    id="btn-final-settings"
+                    class="px-8 py-4 glass-card hover:bg-white/15 text-white text-xl font-bold rounded-2xl transition cursor-pointer"
+                >
+                    Reihen ändern ⚙️
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        /* =========================================================
+           SPIEL-KONSTANTEN & ZUSTAND
+           ========================================================= */
+        const TOTAL_QUESTIONS = 30;
+        const GOAL_CORRECT = 25;
+        const TIME_LIMIT_MS = 8000; // 8 Sekunden pro Frage
+        const FEEDBACK_DELAY_MS = 900;
+
+        const ALL_ROWS = [2, 3, 4, 5, 6, 7, 8, 9];
+        const DEFAULT_ROWS = [6, 7, 8];
+        const FACTORS = [2, 3, 4, 5, 6, 7, 8, 9]; // Keine 1x und keine 10x Aufgaben
+
+        const MIN_FLAME_LEVEL = 0;
+        const MAX_FLAME_LEVEL = 25;
+
+        let selectedBases = [...DEFAULT_ROWS];
+        let players = [
+            createPlayerState("Spieler 1", "🦝", "sky"),
+            createPlayerState("Spieler 2", "🐱", "pink")
+        ];
+
+        let activeIndex = 0;
+        let timerInterval = null;
+        let nextQuestionTimeout = null;
+        let sparkInterval = null;
+        let timeLeftMs = TIME_LIMIT_MS;
+        let isWaitingForNext = false;
+        let isPaused = false;
+        let lastQuestionKey = "";
+
+        function createPlayerState(name, avatar, colorTheme) {
+            return {
+                name,
+                avatar,
+                colorTheme,
+                answered: 0,
+                correct: 0,
+                flameLevel: 0,
+                currentQuestion: null,
+                fireworksTriggered: false,
+                finished: false
+            };
+        }
+
+        /* =========================================================
+           DOM-ELEMENTE
+           ========================================================= */
+        const startScreen = document.getElementById("start-screen");
+        const gameScreen = document.getElementById("game-screen");
+        const finalScreen = document.getElementById("final-screen");
+
+        const inputP1 = document.getElementById("input-p1");
+        const inputP2 = document.getElementById("input-p2");
+        const rowsGrid = document.getElementById("rows-grid");
+        const rowsError = document.getElementById("rows-error");
+        const btnRowsAll = document.getElementById("btn-rows-all");
+        const btnRowsDefault = document.getElementById("btn-rows-default");
+        const btnRowsNone = document.getElementById("btn-rows-none");
+        const btnStart = document.getElementById("btn-start");
+
+        const tabP1 = document.getElementById("tab-p1");
+        const tabP2 = document.getElementById("tab-p2");
+        const tabP1Name = document.getElementById("tab-p1-name");
+        const tabP2Name = document.getElementById("tab-p2-name");
+        const tabP1Stats = document.getElementById("tab-p1-stats");
+        const tabP2Stats = document.getElementById("tab-p2-stats");
+        const tabP1Bar = document.getElementById("tab-p1-bar");
+        const tabP2Bar = document.getElementById("tab-p2-bar");
+        const tabP1Badge = document.getElementById("tab-p1-badge");
+        const tabP2Badge = document.getElementById("tab-p2-badge");
+        const btnSwitchPlayer = document.getElementById("btn-switch-player");
+        const btnSwitchLabel = document.getElementById("btn-switch-label");
+        const activeRowsLabel = document.getElementById("active-rows-label");
+
+        const congratsBanner = document.getElementById("congrats-banner");
+        const congratsName = document.getElementById("congrats-name");
+
+        const activeAvatar = document.getElementById("active-avatar");
+        const activeName = document.getElementById("active-name");
+        const activeCorrect = document.getElementById("active-correct");
+        const flameWrapper = document.getElementById("flame-wrapper");
+        const sparksLayer = document.getElementById("sparks-layer");
+        const flameLevelLabel = document.getElementById("flame-level-label");
+        const correctProgressBar = document.getElementById("correct-progress-bar");
+
+        const questionPanel = document.getElementById("question-panel");
+        const questionCounter = document.getElementById("question-counter");
+        const timerText = document.getElementById("timer-text");
+        const timerBar = document.getElementById("timer-bar");
+        const questionText = document.getElementById("question-text");
+        const answerForm = document.getElementById("answer-form");
+        const answerInput = document.getElementById("answer-input");
+        const btnSubmit = document.getElementById("btn-submit");
+        const feedbackBox = document.getElementById("feedback-box");
+        const keypad = document.getElementById("keypad");
+
+        const resultPanel = document.getElementById("result-panel");
+        const resultEmoji = document.getElementById("result-emoji");
+        const resultTitle = document.getElementById("result-title");
+        const resultSummary = document.getElementById("result-summary");
+        const btnRestartPlayer = document.getElementById("btn-restart-player");
+        const btnResultSwitch = document.getElementById("btn-result-switch");
+
+        const btnPause = document.getElementById("btn-pause");
+        const btnRestartAll = document.getElementById("btn-restart-all");
+        const btnBackStart = document.getElementById("btn-back-start");
+
+        const finalP1Name = document.getElementById("final-p1-name");
+        const finalP1Score = document.getElementById("final-p1-score");
+        const finalP1Status = document.getElementById("final-p1-status");
+        const finalP2Name = document.getElementById("final-p2-name");
+        const finalP2Score = document.getElementById("final-p2-score");
+        const finalP2Status = document.getElementById("final-p2-status");
+        const btnFinalNewRound = document.getElementById("btn-final-new-round");
+        const btnFinalSettings = document.getElementById("btn-final-settings");
+
+        /* =========================================================
+           REIHEN-AUSWAHL (Checkbox-Karten 2 bis 9)
+           ========================================================= */
+        function renderRowCheckboxes() {
+            rowsGrid.innerHTML = ALL_ROWS.map(num => {
+                const isChecked = DEFAULT_ROWS.includes(num) ? "checked" : "";
+                return `
+                    <div>
+                        <input type="checkbox" id="row-${num}" value="${num}" class="row-card-input sr-only" ${isChecked}>
+                        <label for="row-${num}" class="row-card-label relative flex flex-col items-center justify-center rounded-xl py-3 px-2 cursor-pointer select-none font-bold">
+                            <span class="row-check-icon absolute top-1 right-1.5 text-[10px] text-amber-300">✓</span>
+                            <span class="text-xl leading-none">${num}er</span>
+                        </label>
+                    </div>
+                `;
+            }).join("");
+
+            rowsGrid.querySelectorAll("input[type=checkbox]").forEach(cb => {
+                cb.addEventListener("change", () => {
+                    rowsError.classList.add("hidden");
+                });
+            });
+        }
+
+        function setRowSelection(values) {
+            rowsGrid.querySelectorAll("input[type=checkbox]").forEach(cb => {
+                cb.checked = values.includes(Number(cb.value));
+            });
+            rowsError.classList.add("hidden");
+        }
+
+        function getSelectedRows() {
+            return Array.from(rowsGrid.querySelectorAll("input[type=checkbox]:checked"))
+                .map(cb => Number(cb.value));
+        }
+
+        renderRowCheckboxes();
+
+        btnRowsAll.addEventListener("click", () => setRowSelection(ALL_ROWS));
+        btnRowsDefault.addEventListener("click", () => setRowSelection(DEFAULT_ROWS));
+        btnRowsNone.addEventListener("click", () => setRowSelection([]));
+
+        /* =========================================================
+           AUFGABEN-GENERATOR (Ausgewählte Reihen × 2..9)
+           ========================================================= */
+        function generateQuestion() {
+            let a, b, key;
+            const pool = selectedBases.length > 0 ? selectedBases : DEFAULT_ROWS;
+            for (let attempt = 0; attempt < 15; attempt++) {
+                const base = pool[Math.floor(Math.random() * pool.length)];
+                const factor = FACTORS[Math.floor(Math.random() * FACTORS.length)];
+                if (Math.random() < 0.5) {
+                    a = base;
+                    b = factor;
+                } else {
+                    a = factor;
+                    b = base;
+                }
+                key = `${a}x${b}`;
+                if (key !== lastQuestionKey) break;
+            }
+            lastQuestionKey = key;
+            return { a, b, answer: a * b };
+        }
+
+        /* =========================================================
+           FLAMMEN-ANIMATION & FUNKEN-PARTIKEL
+           ========================================================= */
+        function getFlameScale(level) {
+            return 0.42 + (Math.min(level, MAX_FLAME_LEVEL) / MAX_FLAME_LEVEL) * 0.76;
+        }
+
+        function getFlameLabel(level) {
+            if (level <= 0) return "Startfunke";
+            if (level < 6) return "Kleines Flämmchen";
+            if (level < 12) return "Wachsendes Feuer";
+            if (level < 19) return "Starkes Lagerfeuer";
+            if (level < 25) return "Riesige Flamme";
+            return "Feuerwerks-Flamme!";
+        }
+
+        function updateFlameVisual(level, effect = null) {
+            const scale = getFlameScale(level);
+            const glow = 12 + level * 1.4;
+
+            document.documentElement.style.setProperty("--flame-scale", scale.toFixed(2));
+            document.documentElement.style.setProperty("--flame-glow", `${glow.toFixed(0)}px`);
+            flameLevelLabel.textContent = getFlameLabel(level);
+
+            if (effect === "grow") {
+                flameWrapper.classList.remove("flame-shrink-wobble", "flame-grow-flash");
+                void flameWrapper.offsetWidth;
+                flameWrapper.classList.add("flame-grow-flash");
+                for (let i = 0; i < 6; i++) {
+                    setTimeout(() => spawnSpark(true), i * 45);
+                }
+            } else if (effect === "shrink") {
+                flameWrapper.classList.remove("flame-grow-flash", "flame-shrink-wobble");
+                void flameWrapper.offsetWidth;
+                flameWrapper.classList.add("flame-shrink-wobble");
+            }
+        }
+
+        function spawnSpark(burst = false) {
+            const p = players[activeIndex];
+            const level = p ? p.flameLevel : 0;
+            const spark = document.createElement("span");
+            spark.className = "spark";
+
+            const size = (burst ? 4.5 : 3) + Math.random() * 3.5;
+            const driftX = (Math.random() - 0.5) * (burst ? 110 : 75);
+            const riseY = -(70 + level * 4.2 + Math.random() * (burst ? 90 : 55));
+            const duration = 0.75 + Math.random() * 0.75;
+            const colors = ["#fef08a", "#fde047", "#fb923c", "#f97316", "#ffffff"];
+
+            spark.style.width = `${size}px`;
+            spark.style.height = `${size}px`;
+            spark.style.background = colors[Math.floor(Math.random() * colors.length)];
+            spark.style.boxShadow = `0 0 ${size * 2}px rgba(251, 146, 60, 0.9)`;
+            spark.style.setProperty("--drift-x", `${driftX.toFixed(0)}px`);
+            spark.style.setProperty("--rise-y", `${riseY.toFixed(0)}px`);
+            spark.style.animationDuration = `${duration.toFixed(2)}s`;
+            spark.style.marginLeft = `${(Math.random() - 0.5) * 36}px`;
+
+            sparksLayer.appendChild(spark);
+            setTimeout(() => spark.remove(), duration * 1000 + 60);
+        }
+
+        function startSparkLoop() {
+            if (sparkInterval) clearInterval(sparkInterval);
+            sparkInterval = setInterval(() => {
+                if (gameScreen.classList.contains("hidden")) return;
+                const level = players[activeIndex]?.flameLevel || 0;
+                const chance = 0.35 + (level / MAX_FLAME_LEVEL) * 0.6;
+                if (Math.random() < chance) {
+                    spawnSpark(false);
+                }
+            }, 260);
+        }
+
+        /* =========================================================
+           UI-AKTUALISIERUNG
+           ========================================================= */
+        function updateUI(flameEffect = null) {
+            const p = players[activeIndex];
+            const other = players[1 - activeIndex];
+
+            activeRowsLabel.textContent = selectedBases.map(n => `${n}er`).join(", ");
+
+            tabP1Name.textContent = players[0].name;
+            tabP2Name.textContent = players[1].name;
+            tabP1Stats.textContent = `${players[0].answered} / ${TOTAL_QUESTIONS} Fragen • ${players[0].correct} richtig`;
+            tabP2Stats.textContent = `${players[1].answered} / ${TOTAL_QUESTIONS} Fragen • ${players[1].correct} richtig`;
+            tabP1Bar.style.width = `${Math.min(100, (players[0].answered / TOTAL_QUESTIONS) * 100)}%`;
+            tabP2Bar.style.width = `${Math.min(100, (players[1].answered / TOTAL_QUESTIONS) * 100)}%`;
+            tabP1Badge.classList.toggle("hidden", players[0].correct < GOAL_CORRECT);
+            tabP2Badge.classList.toggle("hidden", players[1].correct < GOAL_CORRECT);
+
+            if (activeIndex === 0) {
+                tabP1.className = "flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left player-card-active-p1";
+                tabP2.className = "flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left player-card-inactive";
+            } else {
+                tabP1.className = "flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left player-card-inactive";
+                tabP2.className = "flex-1 flex flex-col gap-2 px-4 py-3 rounded-2xl border-2 transition cursor-pointer text-left player-card-active-p2";
+            }
+
+            btnSwitchLabel.textContent = `Zu ${other.name} wechseln`;
+
+            activeAvatar.textContent = p.avatar;
+            activeName.textContent = p.name;
+            activeCorrect.textContent = p.correct;
+            correctProgressBar.style.width = `${Math.min(100, (p.correct / TOTAL_QUESTIONS) * 100)}%`;
+
+            updateFlameVisual(p.flameLevel, flameEffect);
+
+            if (p.correct >= GOAL_CORRECT) {
+                congratsName.textContent = `${p.avatar} ${p.name}`;
+                congratsBanner.classList.remove("hidden");
+            } else {
+                congratsBanner.classList.add("hidden");
+            }
+
+            if (p.finished) {
+                questionPanel.classList.add("hidden");
+                resultPanel.classList.remove("hidden");
+                resultPanel.classList.add("flex");
+
+                if (p.correct >= GOAL_CORRECT) {
+                    resultEmoji.textContent = "🎆🏆🔥";
+                    resultTitle.textContent = `Spitze, ${p.name}!`;
+                    resultSummary.textContent = `Du hast ${p.correct} von ${TOTAL_QUESTIONS} Fragen richtig beantwortet und das Ziel erreicht!`;
+                } else {
+                    resultEmoji.textContent = "👏🔥";
+                    resultTitle.textContent = `Super geübt, ${p.name}!`;
+                    resultSummary.textContent = `Du hast ${p.correct} von ${TOTAL_QUESTIONS} Fragen richtig. Zum Feuerwerk fehlen nur noch ${GOAL_CORRECT - p.correct}!`;
+                }
+                btnResultSwitch.textContent = `Zu ${other.name} wechseln`;
+            } else {
+                resultPanel.classList.add("hidden");
+                resultPanel.classList.remove("flex");
+                questionPanel.classList.remove("hidden");
+
+                questionCounter.textContent = `Frage ${p.answered + 1} / ${TOTAL_QUESTIONS}`;
+                if (p.currentQuestion) {
+                    questionText.textContent = `${p.currentQuestion.a} × ${p.currentQuestion.b} = ?`;
+                }
+            }
+
+            btnPause.textContent = isPaused ? "▶️ Weiter" : "⏸️ Pause";
+        }
+
+        function showFinalScreen() {
+            stopTimers();
+            gameScreen.classList.add("hidden");
+            gameScreen.classList.remove("flex");
+            finalScreen.classList.remove("hidden");
+
+            finalP1Name.textContent = players[0].name;
+            finalP1Score.textContent = `${players[0].correct} / ${TOTAL_QUESTIONS}`;
+            if (players[0].correct >= GOAL_CORRECT) {
+                finalP1Status.textContent = "🎆 Ziel erreicht!";
+                finalP1Status.className = "text-sm font-bold px-3.5 py-1 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-400/40";
+            } else {
+                finalP1Status.textContent = "👏 Super geübt!";
+                finalP1Status.className = "text-sm font-bold px-3.5 py-1 rounded-full bg-white/10 text-indigo-100";
+            }
+
+            finalP2Name.textContent = players[1].name;
+            finalP2Score.textContent = `${players[1].correct} / ${TOTAL_QUESTIONS}`;
+            if (players[1].correct >= GOAL_CORRECT) {
+                finalP2Status.textContent = "🎆 Ziel erreicht!";
+                finalP2Status.className = "text-sm font-bold px-3.5 py-1 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-400/40";
+            } else {
+                finalP2Status.textContent = "👏 Super geübt!";
+                finalP2Status.className = "text-sm font-bold px-3.5 py-1 rounded-full bg-white/10 text-indigo-100";
+            }
+
+            if (players[0].correct >= GOAL_CORRECT || players[1].correct >= GOAL_CORRECT) {
+                launchFireworksShow(4500);
+            }
+        }
+
+        function hideFeedback() {
+            feedbackBox.className = "h-12 flex items-center justify-center rounded-xl font-bold text-base sm:text-lg transition-all opacity-0 border border-transparent";
+            feedbackBox.textContent = "";
+        }
+
+        function showFeedback(text, type) {
+            feedbackBox.textContent = text;
+            if (type === "correct") {
+                feedbackBox.className = "h-12 flex items-center justify-center rounded-xl font-bold text-base sm:text-lg transition-all opacity-100 bg-emerald-500/25 text-emerald-200 border border-emerald-400/40";
+            } else if (type === "wrong") {
+                feedbackBox.className = "h-12 flex items-center justify-center rounded-xl font-bold text-base sm:text-lg transition-all opacity-100 bg-rose-500/25 text-rose-200 border border-rose-400/40";
+            } else {
+                feedbackBox.className = "h-12 flex items-center justify-center rounded-xl font-bold text-base sm:text-lg transition-all opacity-100 bg-amber-500/25 text-amber-200 border border-amber-400/40";
+            }
+        }
+
+        /* =========================================================
+           TIMER-LOGIK (8 Sekunden pro Frage)
+           ========================================================= */
+        function stopTimers() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            if (nextQuestionTimeout) {
+                clearTimeout(nextQuestionTimeout);
+                nextQuestionTimeout = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const seconds = Math.max(0, timeLeftMs / 1000);
+            timerText.textContent = `⏱️ ${seconds.toFixed(1)} s`;
+            const pct = Math.max(0, (timeLeftMs / TIME_LIMIT_MS) * 100);
+            timerBar.style.width = `${pct}%`;
+
+            timerBar.classList.remove("bg-emerald-400", "bg-amber-400", "bg-rose-500");
+            timerText.classList.remove("text-emerald-300", "text-amber-300", "text-rose-300", "timer-urgent");
+
+            if (seconds > 3.0) {
+                timerBar.classList.add("bg-emerald-400");
+                timerText.classList.add("text-emerald-300");
+            } else if (seconds > 1.5) {
+                timerBar.classList.add("bg-amber-400");
+                timerText.classList.add("text-amber-300", "timer-urgent");
+            } else {
+                timerBar.classList.add("bg-rose-500");
+                timerText.classList.add("text-rose-300", "timer-urgent");
+            }
+        }
+
+        function startTimer() {
+            stopTimers();
+            const p = players[activeIndex];
+            if (p.finished || isPaused || isWaitingForNext) return;
+
+            timeLeftMs = TIME_LIMIT_MS;
+            updateTimerDisplay();
+
+            const step = 50;
+            timerInterval = setInterval(() => {
+                if (isPaused || isWaitingForNext) return;
+                timeLeftMs -= step;
+                updateTimerDisplay();
+
+                if (timeLeftMs <= 0) {
+                    handleTimeout();
+                }
+            }, step);
+        }
+
+        function resumeTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            const p = players[activeIndex];
+            if (p.finished || isPaused || isWaitingForNext) return;
+
+            const step = 50;
+            timerInterval = setInterval(() => {
+                if (isPaused || isWaitingForNext) return;
+                timeLeftMs -= step;
+                updateTimerDisplay();
+
+                if (timeLeftMs <= 0) {
+                    handleTimeout();
+                }
+            }, step);
+        }
+
+        /* =========================================================
+           SPIELABLAUF
+           ========================================================= */
+        function startGame() {
+            const chosen = getSelectedRows();
+            if (chosen.length === 0) {
+                rowsError.classList.remove("hidden");
+                return;
+            }
+            rowsError.classList.add("hidden");
+            selectedBases = chosen;
+
+            const name1 = inputP1.value.trim() || "Spieler 1";
+            const name2 = inputP2.value.trim() || "Spieler 2";
+
+            players = [
+                createPlayerState(name1, "🦝", "sky"),
+                createPlayerState(name2, "🐱", "pink")
+            ];
+            activeIndex = 0;
+            isPaused = false;
+            isWaitingForNext = false;
+
+            players[0].currentQuestion = generateQuestion();
+            players[1].currentQuestion = generateQuestion();
+
+            startScreen.classList.add("hidden");
+            finalScreen.classList.add("hidden");
+            gameScreen.classList.remove("hidden");
+            gameScreen.classList.add("flex");
+
+            hideFeedback();
+            updateUI();
+            startSparkLoop();
+            answerInput.value = "";
+            answerInput.disabled = false;
+            btnSubmit.disabled = false;
+            answerInput.focus();
+            startTimer();
+        }
+
+        function switchPlayer(newIndex) {
+            if (newIndex === activeIndex) return;
+            stopTimers();
+            isWaitingForNext = false;
+            isPaused = false;
+            activeIndex = newIndex;
+
+            const p = players[activeIndex];
+            if (!p.finished && !p.currentQuestion) {
+                p.currentQuestion = generateQuestion();
+            }
+
+            hideFeedback();
+            answerInput.value = "";
+            answerInput.disabled = false;
+            btnSubmit.disabled = false;
+            updateUI();
+
+            if (!p.finished) {
+                answerInput.focus();
+                startTimer();
+            }
+        }
+
+        function handleAnswer(e) {
+            if (e) e.preventDefault();
+            const p = players[activeIndex];
+            if (p.finished || isWaitingForNext || isPaused) return;
+
+            const raw = answerInput.value.trim();
+            if (raw === "") {
+                answerInput.focus();
+                return;
+            }
+
+            stopTimers();
+            isWaitingForNext = true;
+            answerInput.disabled = true;
+            btnSubmit.disabled = true;
+
+            const userVal = Number(raw);
+            const correctVal = p.currentQuestion.answer;
+            p.answered += 1;
+
+            if (userVal === correctVal) {
+                p.correct += 1;
+                p.flameLevel = Math.min(MAX_FLAME_LEVEL, p.flameLevel + 1);
+                showFeedback(`✅ Richtig! ${p.currentQuestion.a} × ${p.currentQuestion.b} = ${correctVal}`, "correct");
+                updateUI("grow");
+
+                if (p.correct === GOAL_CORRECT && !p.fireworksTriggered) {
+                    p.fireworksTriggered = true;
+                    launchFireworksShow(4800);
+                }
+            } else {
+                p.flameLevel = Math.max(MIN_FLAME_LEVEL, p.flameLevel - 1);
+                showFeedback(`❌ Falsch! Richtig wäre ${correctVal}`, "wrong");
+                answerInput.classList.add("shake");
+                setTimeout(() => answerInput.classList.remove("shake"), 400);
+                updateUI("shrink");
+            }
+
+            scheduleNextQuestion();
+        }
+
+        function handleTimeout() {
+            const p = players[activeIndex];
+            if (p.finished || isWaitingForNext) return;
+
+            stopTimers();
+            isWaitingForNext = true;
+            answerInput.disabled = true;
+            btnSubmit.disabled = true;
+
+            const correctVal = p.currentQuestion.answer;
+            p.answered += 1;
+            p.flameLevel = Math.max(MIN_FLAME_LEVEL, p.flameLevel - 1);
+
+            showFeedback(`⏰ Zeit um! Lösung: ${correctVal}`, "timeout");
+            updateUI("shrink");
+            scheduleNextQuestion();
+        }
+
+        function scheduleNextQuestion() {
+            nextQuestionTimeout = setTimeout(() => {
+                const p = players[activeIndex];
+                isWaitingForNext = false;
+
+                if (p.answered >= TOTAL_QUESTIONS) {
+                    p.finished = true;
+                    p.currentQuestion = null;
+
+                    if (players[0].finished && players[1].finished) {
+                        showFinalScreen();
+                    } else {
+                        updateUI();
+                    }
+                    return;
+                }
+
+                p.currentQuestion = generateQuestion();
+                hideFeedback();
+                answerInput.value = "";
+                answerInput.disabled = false;
+                btnSubmit.disabled = false;
+                updateUI();
+                answerInput.focus();
+                startTimer();
+            }, FEEDBACK_DELAY_MS);
+        }
+
+        function togglePause() {
+            const p = players[activeIndex];
+            if (p.finished) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                if (timerInterval) clearInterval(timerInterval);
+                answerInput.disabled = true;
+                btnSubmit.disabled = true;
+                showFeedback("⏸️ Spiel pausiert", "timeout");
+            } else {
+                hideFeedback();
+                if (!isWaitingForNext) {
+                    answerInput.disabled = false;
+                    btnSubmit.disabled = false;
+                    answerInput.focus();
+                    resumeTimer();
+                }
+            }
+            updateUI();
+        }
+
+        function restartCurrentPlayer() {
+            stopTimers();
+            const p = players[activeIndex];
+            p.answered = 0;
+            p.correct = 0;
+            p.flameLevel = 0;
+            p.finished = false;
+            p.fireworksTriggered = false;
+            p.currentQuestion = generateQuestion();
+            isWaitingForNext = false;
+            isPaused = false;
+
+            hideFeedback();
+            answerInput.value = "";
+            answerInput.disabled = false;
+            btnSubmit.disabled = false;
+            updateUI();
+            answerInput.focus();
+            startTimer();
+        }
+
+        function restartAllPlayers() {
+            stopTimers();
+            players.forEach(p => {
+                p.answered = 0;
+                p.correct = 0;
+                p.flameLevel = 0;
+                p.finished = false;
+                p.fireworksTriggered = false;
+                p.currentQuestion = generateQuestion();
+            });
+            activeIndex = 0;
+            isWaitingForNext = false;
+            isPaused = false;
+
+            finalScreen.classList.add("hidden");
+            gameScreen.classList.remove("hidden");
+            gameScreen.classList.add("flex");
+
+            hideFeedback();
+            answerInput.value = "";
+            answerInput.disabled = false;
+            btnSubmit.disabled = false;
+            updateUI();
+            answerInput.focus();
+            startTimer();
+        }
+
+        function backToStart() {
+            stopTimers();
+            isWaitingForNext = false;
+            isPaused = false;
+            gameScreen.classList.add("hidden");
+            gameScreen.classList.remove("flex");
+            finalScreen.classList.add("hidden");
+            startScreen.classList.remove("hidden");
+        }
+
+        /* =========================================================
+           EVENT LISTENER
+           ========================================================= */
+        btnStart.addEventListener("click", startGame);
+        inputP1.addEventListener("keydown", e => { if (e.key === "Enter") startGame(); });
+        inputP2.addEventListener("keydown", e => { if (e.key === "Enter") startGame(); });
+
+        tabP1.addEventListener("click", () => switchPlayer(0));
+        tabP2.addEventListener("click", () => switchPlayer(1));
+        btnSwitchPlayer.addEventListener("click", () => switchPlayer(1 - activeIndex));
+        btnResultSwitch.addEventListener("click", () => switchPlayer(1 - activeIndex));
+
+        answerForm.addEventListener("submit", handleAnswer);
+        btnPause.addEventListener("click", togglePause);
+        btnRestartPlayer.addEventListener("click", restartCurrentPlayer);
+        btnRestartAll.addEventListener("click", restartAllPlayers);
+        btnBackStart.addEventListener("click", backToStart);
+        btnFinalNewRound.addEventListener("click", restartAllPlayers);
+        btnFinalSettings.addEventListener("click", backToStart);
+
+        // Touch-Ziffernblock
+        keypad.addEventListener("click", e => {
+            const btn = e.target.closest("button[data-key]");
+            if (!btn || answerInput.disabled) return;
+            const key = btn.dataset.key;
+            if (key === "clear") {
+                answerInput.value = "";
+            } else if (key === "backspace") {
+                answerInput.value = answerInput.value.slice(0, -1);
+            } else if (answerInput.value.length < 3) {
+                answerInput.value += key;
+            }
+            answerInput.focus();
+        });
+
+        /* =========================================================
+           FEUERWERK-ANIMATION (HTML5 Canvas)
+           ========================================================= */
+        const canvas = document.getElementById("fireworks-canvas");
+        const ctx = canvas.getContext("2d");
+        let particles = [];
+        let fireworkAnimId = null;
+        let fireworkEndTime = 0;
+        let lastBurstTime = 0;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        const FIREWORK_COLORS = [
+            "#ef4444", "#f97316", "#f59e0b", "#fde047",
+            "#22c55e", "#06b6d4", "#38bdf8", "#a855f7", "#ec4899"
+        ];
+
+        function createBurst(x, y) {
+            const count = 46;
+            const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+                const speed = 2.5 + Math.random() * 6;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: 0.013 + Math.random() * 0.015,
+                    radius: 2.5 + Math.random() * 3,
+                    color
+                });
+            }
+        }
+
+        function animateFireworks(now) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (now < fireworkEndTime && now - lastBurstTime > 360) {
+                const rx = canvas.width * (0.15 + Math.random() * 0.7);
+                const ry = canvas.height * (0.14 + Math.random() * 0.45);
+                createBurst(rx, ry);
+                lastBurstTime = now;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.vx *= 0.98;
+                p.vy = p.vy * 0.98 + 0.08;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (now < fireworkEndTime || particles.length > 0) {
+                fireworkAnimId = requestAnimationFrame(animateFireworks);
+            } else {
+                fireworkAnimId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function launchFireworksShow(durationMs = 4800) {
+            const now = performance.now();
+            fireworkEndTime = now + durationMs;
+            lastBurstTime = 0;
+            createBurst(canvas.width * 0.28, canvas.height * 0.28);
+            createBurst(canvas.width * 0.5, canvas.height * 0.2);
+            createBurst(canvas.width * 0.72, canvas.height * 0.3);
+
+            if (!fireworkAnimId) {
+                fireworkAnimId = requestAnimationFrame(animateFireworks);
+            }
+        }
+    </script>
+</body>
+</html>
